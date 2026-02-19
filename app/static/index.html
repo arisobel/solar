@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Solar Tilt Optimizer</title>
+  <style>
+    body { font-family: system-ui, Arial; max-width: 980px; margin: 24px auto; padding: 0 12px; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; }
+    input, select, button { padding: 10px; font-size: 14px; }
+    button { cursor: pointer; }
+    pre { background:#f6f6f6; padding:12px; overflow:auto; border-radius:10px; }
+    .card { border:1px solid #ddd; padding:12px; border-radius:12px; }
+    small { color:#555; }
+  </style>
+</head>
+<body>
+  <h1>Otimização de Tilt/Azimute (PVGIS)</h1>
+
+  <div class="row card">
+    <div>
+      <label>Latitude<br><input id="lat" value="-23.5505"></label>
+    </div>
+    <div>
+      <label>Longitude<br><input id="lon" value="-46.6333"></label>
+    </div>
+    <div>
+      <label>Potência (kW)<br><input id="kw" value="1"></label>
+    </div>
+    <div>
+      <label>Perdas (%)<br><input id="loss" value="14"></label>
+    </div>
+    <div>
+      <label>Otimizar<br>
+        <select id="mode">
+          <option value="both" selected>Tilt + Orientação</option>
+          <option value="tilt">Somente Tilt</option>
+        </select>
+      </label>
+    </div>
+    <div style="align-self:end">
+      <button onclick="run()">Calcular</button>
+    </div>
+  </div>
+
+  <h2>Resultado</h2>
+  <div class="card" id="summary">Aguardando cálculo…</div>
+
+  <h3>JSON bruto (debug)</h3>
+  <pre id="raw"></pre>
+
+<script>
+async function run() {
+  const lat = document.getElementById('lat').value;
+  const lon = document.getElementById('lon').value;
+  const kw = document.getElementById('kw').value;
+  const loss = document.getElementById('loss').value;
+  const mode = document.getElementById('mode').value;
+  const optimize_both = (mode === 'both');
+
+  const url = new URL('/api/optimize', window.location.origin);
+  url.searchParams.set('lat', lat);
+  url.searchParams.set('lon', lon);
+  url.searchParams.set('peakpower_kw', kw);
+  url.searchParams.set('loss_pct', loss);
+  url.searchParams.set('optimize_both', optimize_both);
+
+  const r = await fetch(url);
+  const j = await r.json();
+
+  const ex = j.extracted || {};
+  const tilt = ex.tilt_deg ?? '(não extraído)';
+  const asp  = ex.aspect_deg ?? '(não extraído)';
+  const Ey   = ex.E_y_kWh ?? '(n/d)';
+
+  document.getElementById('summary').innerHTML = `
+    <b>Tilt ótimo (°):</b> ${tilt}<br/>
+    <b>Aspect (°):</b> ${asp} <small>(${ex.aspect_convention || ''})</small><br/>
+    <b>Energia anual estimada (kWh):</b> ${Ey}<br/>
+  `;
+  document.getElementById('raw').textContent = JSON.stringify(j.raw, null, 2);
+}
+</script>
+</body>
+</html>
